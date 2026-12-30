@@ -286,77 +286,77 @@ jobs:
           PYEOF
     - name: Apply bilingual transcript UI
       shell: bash
-      run: |
-      python3 - <<'PYEOF'
-      import pathlib
-      def read(p): return pathlib.Path(p).read_text()
-      def write(p,s): pathlib.Path(p).write_text(s)
-      def rep(s,old,new):
-                assert old in s, 'missing '+old[:100]; return s.replace(old,new,1)
-            p='src/modules/meetings/ui/components/transcript.tsx'; s=read(p)
-            s='import { TRANSLATION_LANGUAGES, getTranslationLanguage, isTranslationLanguageCode, type TranslationLanguageCode } from "../../translation";\n'+s
-            s=rep(s,'const [searchQuery, setSearchQuery] = useState("");', '''const [searchQuery, setSearchQuery] = useState("");
-              const [targetLanguage, setTargetLanguage] = useState<TranslationLanguageCode>("es");
-              const [translationView, setTranslationView] = useState<"original" | "translated" | "bilingual">("original");
-              const translationQuery = useQuery({ ...trpc.meetings.getTranscriptTranslation.queryOptions({ id: meetingId, targetLanguage }), enabled: !!data?.length });
-              const translation = translationQuery.data;
-              const requestTranslation = useMutation(trpc.meetings.requestTranscriptTranslation.mutationOptions({ onSuccess: async (result) => { toast.success(result.status === "completed" ? "Translation is ready." : "Translation started."); await translationQuery.refetch(); }, onError: (err) => toast.error(err.message) }));
-              useEffect(() => { if (translation?.status !== "pending" && translation?.status !== "processing") return; const timer = window.setInterval(() => { void translationQuery.refetch(); }, 3000); return () => window.clearInterval(timer); }, [translation?.status, translationQuery]);
-              const language = getTranslationLanguage(targetLanguage);
-              const translationReady = translation?.status === "completed" && translation.segments.length === (data?.length ?? -1);
-                      const effectiveView = translationReady ? translationView : "original";''')
-                    s=rep(s,'.filter(({ item }) => {','.filter(({ item, index }) => {')
-                    s=rep(s,'''const matchesSearch = item.text
-                          .toLowerCase()
-                          .includes(normalizedSearchQuery);''','''const translatedText = translationReady ? translation.segments[index]?.text ?? "" : "";
-                    const matchesSearch = item.text.toLowerCase().includes(normalizedSearchQuery) || translatedText.toLowerCase()        .includes(normalizedSearchQuery);''')
-                    s=rep(s,'[data, normalizedSearchQuery, selectedSpeakerId]','[data, normalizedSearchQuery, selectedSpeakerId, translation, translationReady]')
-                    controls=r'''
-                            <div className="flex flex-wrap items-center gap-2" aria-label="Transcript translation controls">
-                      <Select value={targetLanguage} onValueChange={(value) => { if (isTranslationLanguageCode(value)) setTargetLanguage(value); }}>
-                        <SelectTrigger aria-label="Translation language" className="h-9 w-[160px]"><SelectValue /></SelectTrigger>
-                        <SelectContent>{TRANSLATION_LANGUAGES.map((option) => <SelectItem key={option.code} value={option.code}>{option.label}</SelectItem>)}</SelectContent>
-                      </Select>
-                      <Select value={translationView} onValueChange={(value) => setTranslationView(value as typeof translationView)}>
-                        <SelectTrigger aria-label="Transcript language view" className="h-9 w-[170px]"><SelectValue /></SelectTrigger>
-                        <SelectContent><SelectItem value="original">Original</SelectItem><SelectItem value="translated">Translated</SelectItem><SelectItem value="bilingual">Bilingual</SelectItem></SelectContent>
-                      </Select>
-                      <Button type="button" variant="outline" size="sm" disabled={requestTranslation.isPending || translation?.status === "pending" || translation?.status === "processing"} onClick={() => requestTranslation.mutate({ id: meetingId, targetLanguage })}>
-                        {translation?.status === "pending" || translation?.status === "processing" ? "Translating..." : translation?.status === "failed" || translation?.status === "stale" ? "Retry translation" : translationReady ? "Translation ready" : "Translate"}
-                      </Button>
-                      <span className="text-sm text-muted-foreground" aria-live="polite">
-                        {translationQuery.isError ? "Translation status could not be loaded." : translation?.status === "pending" || translation?.status === "processing" ? `Translating into ${language.label}. This can take a little while.` : translation?.status === "failed" || translation?.status === "stale" ? translation.error ?? "Translation failed. Please retry." : translationReady ? `${language.label} translation is ready.` : ""}
-                      </span>
-                    </div>
-                    {translationReady && translation.summary && (
-                      <section className="rounded-md border p-4" aria-label={`${language.label} summary`}>
-                        <h3 className="text-sm font-medium">{language.label} summary</h3>
-                        <p className="mt-2 whitespace-pre-wrap text-sm text-neutral-700" dir={language.rtl ? "rtl" : "ltr"} lang={language.code}>{translation.summary}</p>
-                      </section>
-                    )}
-                    '''
-                    s=rep(s,'<ScrollArea className="h-[min(70vh,600px)] w-full">', controls+'<ScrollArea className="h-[min(70vh,600px)] w-full">')
-                    import re
-                    pattern=r'<Highlighter\s+className="text-sm text-neutral-700"[\s\S]*?textToHighlight=\{item\.text\}\s*/>'
-                    assert re.search(pattern,s), 'highlighter not found'
-                    s=re.sub(pattern,'@@SEGMENT_TEXT@@',s,count=1)
-                    segment=r'''
-                    {effectiveView !== "translated" && (<div>{effectiveView === "bilingual" && <p className="text-xs font-medium text-muted-foreground">Original</p>}<Highlighter className="text-sm text-neutral-700" highlightClassName="bg-yellow-200" searchWords={normalizedSearchQuery ? [normalizedSearchQuery] : []} autoEscape={true} textToHighlight={item.text} /></div>)}
-                    {effectiveView !== "original" && translationReady && (<div dir={language.rtl ? "rtl" : "ltr"} lang={language.code}>{effectiveView === "bilingual" && <p className="text-xs font-medium text-muted-foreground">{language.label}</p>}<Highlighter className="text-sm text-neutral-700" highlightClassName="bg-yellow-200" searchWords={normalizedSearchQuery ? [normalizedSearchQuery] : []} autoEscape={true} textToHighlight={translation.segments[index]?.text ?? ""} /></div>)}
-                    '''
-                    s=s.replace('@@SEGMENT_TEXT@@',segment,1)
-                    write(p,s)
-                    for doc in ['README.md','.env.example']:
-                        try: text=read(doc)
-                        except FileNotFoundError: continue
-                        if 'OPENAI_TRANSLATION_MODEL' not in text and 'OPENAI_SUMMARY_MODEL' in text:
-                            out=[]
-                            for line in text.splitlines():
-                                out.append(line)
-                                if 'OPENAI_SUMMARY_MODEL' in line: out.append(line.replace('OPENAI_SUMMARY_MODEL','OPENAI_TRANSLATION_MODEL').replace('gpt-4o','gpt-4o-mini'))
-                            write(doc,'\n'.join(out)+'\n')
-            print('phase3 done')
-                    PYEOF
+        run: |
+        python3 - <<'PYEOF'
+        import pathlib
+        def read(p): return pathlib.Path(p).read_text()
+        def write(p,s): pathlib.Path(p).write_text(s)
+        def rep(s,old,new):
+                  assert old in s, 'missing '+old[:100]; return s.replace(old,new,1)
+              p='src/modules/meetings/ui/components/transcript.tsx'; s=read(p)
+              s='import { TRANSLATION_LANGUAGES, getTranslationLanguage, isTranslationLanguageCode, type TranslationLanguageCode } from "../../translation";\n'+s
+              s=rep(s,'const [searchQuery, setSearchQuery] = useState("");', '''const [searchQuery, setSearchQuery] = useState("");
+                const [targetLanguage, setTargetLanguage] = useState<TranslationLanguageCode>("es");
+                const [translationView, setTranslationView] = useState<"original" | "translated" | "bilingual">("original");
+                const translationQuery = useQuery({ ...trpc.meetings.getTranscriptTranslation.queryOptions({ id: meetingId, targetLanguage }), enabled: !!data?.length });
+                const translation = translationQuery.data;
+                const requestTranslation = useMutation(trpc.meetings.requestTranscriptTranslation.mutationOptions({ onSuccess: async (result) => { toast.success(result.status === "completed" ? "Translation is ready." : "Translation started."); await translationQuery.refetch(); }, onError: (err) => toast.error(err.message) }));
+                useEffect(() => { if (translation?.status !== "pending" && translation?.status !== "processing") return; const timer = window.setInterval(() => { void translationQuery.refetch(); }, 3000); return () => window.clearInterval(timer); }, [translation?.status, translationQuery]);
+                const language = getTranslationLanguage(targetLanguage);
+                const translationReady = translation?.status === "completed" && translation.segments.length === (data?.length ?? -1);
+                        const effectiveView = translationReady ? translationView : "original";''')
+                      s=rep(s,'.filter(({ item }) => {','.filter(({ item, index }) => {')
+                      s=rep(s,'''const matchesSearch = item.text
+                            .toLowerCase()
+                            .includes(normalizedSearchQuery);''','''const translatedText = translationReady ? translation.segments[index]?.text ?? "" : "";
+                      const matchesSearch = item.text.toLowerCase().includes(normalizedSearchQuery) || translatedText.toLowerCase()        .includes(normalizedSearchQuery);''')
+                      s=rep(s,'[data, normalizedSearchQuery, selectedSpeakerId]','[data, normalizedSearchQuery, selectedSpeakerId, translation, translationReady]')
+                      controls=r'''
+                              <div className="flex flex-wrap items-center gap-2" aria-label="Transcript translation controls">
+                        <Select value={targetLanguage} onValueChange={(value) => { if (isTranslationLanguageCode(value)) setTargetLanguage(value); }}>
+                          <SelectTrigger aria-label="Translation language" className="h-9 w-[160px]"><SelectValue /></SelectTrigger>
+                          <SelectContent>{TRANSLATION_LANGUAGES.map((option) => <SelectItem key={option.code} value={option.code}>{option.label}</SelectItem>)}</SelectContent>
+                        </Select>
+                        <Select value={translationView} onValueChange={(value) => setTranslationView(value as typeof translationView)}>
+                          <SelectTrigger aria-label="Transcript language view" className="h-9 w-[170px]"><SelectValue /></SelectTrigger>
+                          <SelectContent><SelectItem value="original">Original</SelectItem><SelectItem value="translated">Translated</SelectItem><SelectItem value="bilingual">Bilingual</SelectItem></SelectContent>
+                        </Select>
+                        <Button type="button" variant="outline" size="sm" disabled={requestTranslation.isPending || translation?.status === "pending" || translation?.status === "processing"} onClick={() => requestTranslation.mutate({ id: meetingId, targetLanguage })}>
+                          {translation?.status === "pending" || translation?.status === "processing" ? "Translating..." : translation?.status === "failed" || translation?.status === "stale" ? "Retry translation" : translationReady ? "Translation ready" : "Translate"}
+                        </Button>
+                        <span className="text-sm text-muted-foreground" aria-live="polite">
+                          {translationQuery.isError ? "Translation status could not be loaded." : translation?.status === "pending" || translation?.status === "processing" ? `Translating into ${language.label}. This can take a little while.` : translation?.status === "failed" || translation?.status === "stale" ? translation.error ?? "Translation failed. Please retry." : translationReady ? `${language.label} translation is ready.` : ""}
+                        </span>
+                      </div>
+                      {translationReady && translation.summary && (
+                        <section className="rounded-md border p-4" aria-label={`${language.label} summary`}>
+                          <h3 className="text-sm font-medium">{language.label} summary</h3>
+                          <p className="mt-2 whitespace-pre-wrap text-sm text-neutral-700" dir={language.rtl ? "rtl" : "ltr"} lang={language.code}>{translation.summary}</p>
+                        </section>
+                      )}
+                      '''
+                      s=rep(s,'<ScrollArea className="h-[min(70vh,600px)] w-full">', controls+'<ScrollArea className="h-[min(70vh,600px)] w-full">')
+                      import re
+                      pattern=r'<Highlighter\s+className="text-sm text-neutral-700"[\s\S]*?textToHighlight=\{item\.text\}\s*/>'
+                      assert re.search(pattern,s), 'highlighter not found'
+                      s=re.sub(pattern,'@@SEGMENT_TEXT@@',s,count=1)
+                      segment=r'''
+                      {effectiveView !== "translated" && (<div>{effectiveView === "bilingual" && <p className="text-xs font-medium text-muted-foreground">Original</p>}<Highlighter className="text-sm text-neutral-700" highlightClassName="bg-yellow-200" searchWords={normalizedSearchQuery ? [normalizedSearchQuery] : []} autoEscape={true} textToHighlight={item.text} /></div>)}
+                      {effectiveView !== "original" && translationReady && (<div dir={language.rtl ? "rtl" : "ltr"} lang={language.code}>{effectiveView === "bilingual" && <p className="text-xs font-medium text-muted-foreground">{language.label}</p>}<Highlighter className="text-sm text-neutral-700" highlightClassName="bg-yellow-200" searchWords={normalizedSearchQuery ? [normalizedSearchQuery] : []} autoEscape={true} textToHighlight={translation.segments[index]?.text ?? ""} /></div>)}
+                      '''
+                      s=s.replace('@@SEGMENT_TEXT@@',segment,1)
+                      write(p,s)
+                      for doc in ['README.md','.env.example']:
+                          try: text=read(doc)
+                          except FileNotFoundError: continue
+                          if 'OPENAI_TRANSLATION_MODEL' not in text and 'OPENAI_SUMMARY_MODEL' in text:
+                              out=[]
+                              for line in text.splitlines():
+                                  out.append(line)
+                                  if 'OPENAI_SUMMARY_MODEL' in line: out.append(line.replace('OPENAI_SUMMARY_MODEL','OPENAI_TRANSLATION_MODEL').replace('gpt-4o','gpt-4o-mini'))
+                              write(doc,'\n'.join(out)+'\n')
+              print('phase3 done')
+                      PYEOF
       - name: Install dependencies
         run: npm ci
       - name: Run tests typecheck and lint
