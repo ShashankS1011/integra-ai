@@ -1,4 +1,3 @@
-
 export const TRANSLATION_LANGUAGES = [
   { code: "en", label: "English", rtl: false },
   { code: "es", label: "Spanish", rtl: false },
@@ -9,7 +8,7 @@ export const TRANSLATION_LANGUAGES = [
   { code: "ja", label: "Japanese", rtl: false },
   { code: "ar", label: "Arabic", rtl: true },
 ] as const;
-export const TRANSLATION_LANGUAGE_CODES = TRANSLATION_LANGUAGES.map((l) => l.code) as unknown as readonly ["en","es","hi","fr","de","pt","ja","ar"];
+export const TRANSLATION_LANGUAGE_CODES = TRANSLATION_LANGUAGES.map((l) => l.code) as unknown as readonly ["en", "es", "hi", "fr", "de", "pt", "ja", "ar"];
 export type TranslationLanguageCode = (typeof TRANSLATION_LANGUAGES)[number]["code"];
 export type TranslationStatus = "pending" | "processing" | "completed" | "failed";
 export interface TranslationSourceSegment { speaker_id: string; type: string; text: string; start_ts: number; stop_ts: number; }
@@ -22,6 +21,7 @@ export function chunkTranslationSegments<T extends { text: string }>(segments: T
   segments.forEach((segment, index) => { const size = segment.text.length; if (current.length && (current.length >= maxSegments || chars + size > maxChars)) { chunks.push(current); current = []; chars = 0; } current.push({ index, segment }); chars += size; });
   if (current.length) chunks.push(current); return chunks;
 }
+function stripFence(raw: string) { const cleaned = raw.trim().replace(/^```json/i, "").replace(/```/g, "").replace(/\\n/g, "\n").replace(/\\"/g, '"').trim(); const start = cleaned.search(/[\[{]/); const end = Math.max(cleaned.lastIndexOf("}"), cleaned.lastIndexOf("]")); return start >= 0 && end > start ? cleaned.slice(start, end + 1) : cleaned; }
 export function parseTranslatedBatch(raw: string, expectedIndices: number[]): Map<number, string> {
   let parsed: unknown; try { parsed = JSON.parse(stripFence(raw)); } catch { throw new Error("Translation response was not valid JSON."); }
   const items = Array.isArray(parsed) ? parsed : (parsed as { segments?: unknown })?.segments;
@@ -45,4 +45,3 @@ export function isStaleTranslation(row: { status: string; updatedAt: Date | stri
 export function hasTranslationAlignment(original: TranslationSourceSegment[], translated: TranslatedSegment[]) {
   return original.length === translated.length && original.every((s, i) => { const t = translated[i]; return !!t && t.speaker_id === s.speaker_id && t.start_ts === s.start_ts && t.stop_ts === s.stop_ts && t.originalText === s.text && !!t.text.trim(); });
 }
-function stripFence(raw: string) { return raw.trim().replace(/^```json/i, "").replace(/```/g, "").trim(); }
