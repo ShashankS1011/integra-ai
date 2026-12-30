@@ -18,7 +18,7 @@ jobs:
       - name: Apply implementation
         shell: bash
         run: |
-          python3 - <<'PYEOF'
+          python3 -c "import sys; exec(chr(10).join(line[8:] if line.startswith(' '*8) else line for line in sys.stdin.read().splitlines()))" <<'PYEOF'
           import pathlib, re
           def read(p): return pathlib.Path(p).read_text()
           def write(p,s):
@@ -161,7 +161,7 @@ jobs:
       - name: Apply server translation
         shell: bash
         run: |
-          python3 - <<'PYEOF'
+          python3 -c "import sys; exec(chr(10).join(line[8:] if line.startswith(' '*8) else line for line in sys.stdin.read().splitlines()))" <<'PYEOF'
           import pathlib, re
           def read(p): return pathlib.Path(p).read_text()
           def write(p,s): pathlib.Path(p).write_text(s)
@@ -287,7 +287,7 @@ jobs:
       - name: Apply bilingual transcript UI
         shell: bash
         run: |2
-                    python3 - <<'PYEOF'
+                    python3 -c "import sys; exec(chr(10).join(line[8:] if line.startswith(' '*8) else line for line in sys.stdin.read().splitlines()))" <<'PYEOF'
                     import pathlib
                     def read(p): return pathlib.Path(p).read_text()
                     def write(p,s): pathlib.Path(p).write_text(s)
@@ -355,7 +355,7 @@ jobs:
                                 out.append(line)
                                 if 'OPENAI_SUMMARY_MODEL' in line: out.append(line.replace('OPENAI_SUMMARY_MODEL','OPENAI_TRANSLATION_MODEL').replace('gpt-4o','gpt-4o-mini'))
                             write(doc,'\n'.join(out)+'\n')
-                    print('phase3 done')
+    print('phase3 done')
                     PYEOF
       - name: Install dependencies
         run: npm ci
