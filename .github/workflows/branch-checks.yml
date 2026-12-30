@@ -2,7 +2,6 @@ name: Branch checks
 on:
   push:
     branches: [feat/371-transcript-translation]
-  workflow_dispatch:
 permissions:
   contents: write
 jobs:
@@ -12,35 +11,33 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: feat/371-transcript-translation
-      - name: Inspect relevant code
+      - name: Inspect targeted code
         shell: bash
         run: |
           set +e
-          echo '=== TREE ==='
-          find src drizzle .github/workflows -type f | sort
-          echo '=== PACKAGE SCRIPTS ==='
-          node -e "console.log(JSON.stringify(require('./package.json').scripts,null,2))"
-          echo '=== SCHEMA MEETINGS ==='
-          grep -n -A 45 -B 5 'export const meetings' src/db/schema.ts
-          echo '=== SCHEMA EXPORTS ==='
-          grep -n '^export const' src/db/schema.ts
-          echo '=== MEDIA ACCESS ==='
-          cat src/modules/meetings/server/media-access.ts
-          echo '=== FETCH TRANSCRIPT ==='
-          cat src/modules/meetings/server/fetch-transcript.ts
-          echo '=== PROCEDURES HEAD AND MATCHES ==='
-          sed -n '1,140p' src/modules/meetings/server/procedures.ts
-          grep -n -E 'transcript|getOne|ask|media|retention|purge|redact' src/modules/meetings/server/procedures.ts
-          echo '=== COMPLETED STATE ==='
-          cat src/modules/meetings/ui/components/completed-state.tsx
-          echo '=== INNGEST FILES AND MATCHES ==='
-          grep -R -n -E 'createFunction|openai|OpenAI|transcript|summary|generateText|generateObject' src/inngest src/lib 2>/dev/null | head -n 240
-          echo '=== ENV OPENAI ==='
-          grep -R -n -E 'OPENAI|MODEL' .env.example src/env.ts src/lib 2>/dev/null | head -n 120
-          echo '=== DRIZZLE JOURNAL ==='
-          cat drizzle/meta/_journal.json
-          ls -1 drizzle | tail -n 20
-          echo '=== TEST CONFIG ==='
-          ls -1 vitest* jest* 2>/dev/null; grep -R -n 'vitest' package.json vitest.config.* 2>/dev/null | head -n 80
-          echo '=== EXISTING WORKFLOWS ==='
-          for f in .github/workflows/*; do echo "--- $f"; sed -n '1,80p' "$f"; done
+          echo '=== PROCEDURES 200 650 ==='
+          sed -n '200,650p' src/modules/meetings/server/procedures.ts
+          echo '=== PROCEDURES 1800 1960 ==='
+          sed -n '1800,1960p' src/modules/meetings/server/procedures.ts
+          echo '=== TYPES ==='
+          cat src/modules/meetings/types.ts
+          echo '=== TRANSCRIPT UI ==='
+          cat src/modules/meetings/ui/components/transcript.tsx
+          echo '=== INNGEST 1 360 ==='
+          sed -n '1,360p' src/inngest/functions.ts
+          echo '=== INNGEST ROUTE ==='
+          cat src/app/api/inngest/route.ts
+          echo '=== MEDIA ACCESS SERVICE ==='
+          cat src/modules/meetings/server/media-access-service.ts
+          echo '=== SCHEMA HEAD POLICY PII ==='
+          sed -n '1,30p' src/db/schema.ts; sed -n '260,365p' src/db/schema.ts; sed -n '450,530p' src/db/schema.ts
+          echo '=== RETENTION MATCHES ==='
+          grep -R -n -E 'transcriptUrl|summary|meetings|delete\(' src/modules/meetings/server/retention* | head -n 260
+          echo '=== MIGRATIONS ==='
+          cat drizzle/0009_*.sql; cat drizzle/0011_*.sql; cat drizzle/meta/_journal.json; ls drizzle/meta
+          echo '=== ENV AND MODELS ==='
+          cat .env.example; cat src/lib/openai-models.ts; grep -R -n 'piiRedactionPreferences\|PiiRedaction\|redactPii\|applyPii' src --include='*.ts' --include='*.tsx' | head -n 160
+          echo '=== RATE LIMIT ==='
+          cat src/modules/meetings/server/ask-ai-rate-limit.ts
+          echo '=== UI PRIMITIVES ==='
+          ls src/components/ui | head -n 80; grep -R -n 'SelectTrigger\|<select' src/modules/meetings/ui src/components/ui/select.tsx | head -n 80
