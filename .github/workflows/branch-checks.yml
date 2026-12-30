@@ -266,24 +266,24 @@ jobs:
                 return !!updated;
               });
               return { status: saved ? "completed" : "skipped" };
-            },
-          );
-          '''
-          if 'meetingsTranscriptTranslation' not in s: s += fn
-          write(p,s)
-          p='src/app/api/inngest/route.ts'; s=read(p)
-          s=s.replace('meetingsRecordingReady,','meetingsRecordingReady,\n  meetingsTranscriptTranslation,',1)
-          s=s.replace('meetingsRecordingReady,\n    meetingsSummaryReady,','meetingsRecordingReady,\n    meetingsTranscriptTranslation,\n    meetingsSummaryReady,',1)
-          write(p,s)
-          p='src/modules/retention/server/drizzle-store.ts'; s=read(p); print(s[:1500])
-          if 'meetingTranscriptTranslations' not in s:
-              s=s.replace('meetings,','meetings,\n  meetingTranscriptTranslations,',1)
-              anchor='return updated.length > 0;'; assert anchor in s
-              idx=s.rfind(anchor)
-              inject='''if (updated.length > 0 && (patch.transcriptPurgedAt || patch.redactedAt || patch.transcriptUrl === null)) { await db.delete(meetingTranscriptTranslations).where(eq(meetingTranscriptTranslations.meetingId, meetingId)); } else if (updated.length > 0 && patch.summary === null) { await db.update(meetingTranscriptTranslations).set({ summary: null, updatedAt: new Date() }).where(eq(meetingTranscriptTranslations.meetingId, meetingId)); }\n    '''
-              s=s[:idx]+inject+s[idx:]; write(p,s)
-            print('phase2 done')
-            PYEOF
+        },
+      );
+      '''
+      if 'meetingsTranscriptTranslation' not in s: s += fn
+      write(p,s)
+      p='src/app/api/inngest/route.ts'; s=read(p)
+      s=s.replace('meetingsRecordingReady,','meetingsRecordingReady,\n  meetingsTranscriptTranslation,',1)
+      s=s.replace('meetingsRecordingReady,\n    meetingsSummaryReady,','meetingsRecordingReady,\n    meetingsTranscriptTranslation,\n    meetingsSummaryReady,',1)
+      write(p,s)
+      p='src/modules/retention/server/drizzle-store.ts'; s=read(p); print(s[:1500])
+      if 'meetingTranscriptTranslations' not in s:
+          s=s.replace('meetings,','meetings,\n  meetingTranscriptTranslations,',1)
+          anchor='return updated.length > 0;'; assert anchor in s
+          idx=s.rfind(anchor)
+          inject='''if (updated.length > 0 && (patch.transcriptPurgedAt || patch.redactedAt || patch.transcriptUrl === null)) { await db.delete(meetingTranscriptTranslations).where(eq(meetingTranscriptTranslations.meetingId, meetingId)); } else if (updated.length > 0 && patch.summary === null) { await db.update(meetingTranscriptTranslations).set({ summary: null, updatedAt: new Date() }).where(eq(meetingTranscriptTranslations.meetingId, meetingId)); }\n    '''
+          s=s[:idx]+inject+s[idx:]; write(p,s)
+        print('phase2 done')
+        PYEOF
           - name: Commit server implementation
             shell: bash
             run: |
