@@ -22,7 +22,6 @@ export function chunkTranslationSegments<T extends { text: string }>(segments: T
   segments.forEach((segment, index) => { const size = segment.text.length; if (current.length && (current.length >= maxSegments || chars + size > maxChars)) { chunks.push(current); current = []; chars = 0; } current.push({ index, segment }); chars += size; });
   if (current.length) chunks.push(current); return chunks;
 }
-function stripFence(raw: string) { return raw.trim().replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/, "").trim(); }
 export function parseTranslatedBatch(raw: string, expectedIndices: number[]): Map<number, string> {
   let parsed: unknown; try { parsed = JSON.parse(stripFence(raw)); } catch { throw new Error("Translation response was not valid JSON."); }
   const items = Array.isArray(parsed) ? parsed : (parsed as { segments?: unknown })?.segments;
@@ -46,3 +45,4 @@ export function isStaleTranslation(row: { status: string; updatedAt: Date | stri
 export function hasTranslationAlignment(original: TranslationSourceSegment[], translated: TranslatedSegment[]) {
   return original.length === translated.length && original.every((s, i) => { const t = translated[i]; return !!t && t.speaker_id === s.speaker_id && t.start_ts === s.start_ts && t.stop_ts === s.stop_ts && t.originalText === s.text && !!t.text.trim(); });
 }
+function stripFence(raw: string) { return raw.trim().replace(/^```json/i, "").replace(/```/g, "").trim(); }
