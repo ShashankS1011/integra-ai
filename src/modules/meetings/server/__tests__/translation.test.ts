@@ -1,0 +1,12 @@
+
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+import { chunkTranslationSegments, getTranslationLanguage, hasTranslationAlignment, isReusableTranslation, isStaleTranslation, isTranslationLanguageCode, mergeTranslatedSegments, parseTranslatedBatch, parseTranslatedSummary } from "../../translation";
+const seg = (text: string, start = 0) => ({ speaker_id: "a", type: "speech", text, start_ts: start, stop_ts: start + 1000 });
+describe("translation helpers", () => {
+  it("supports eight languages including rtl Arabic", () => { assert.equal(isTranslationLanguageCode("ar"), true); assert.equal(getTranslationLanguage("ar").rtl, true); assert.equal(isTranslationLanguageCode("xx"), false); });
+  it("chunks in order with stable indices", () => { const chunks = chunkTranslationSegments([seg("12345"), seg("12345"), seg("x")], 10, 10); assert.deepEqual(chunks.map((c) => c.map((x) => x.index)), [[0, 1], [2]]); });
+  it("parses fenced batches and preserves timestamps", () => { const original = [seg("Hello", 10), seg("World", 20)]; const parsed = parseTranslatedBatch("```json\\n{\"segments\":[{\"index\":1,\"text\":\"Mundo\"},{\"index\":0,\"text\":\"Hola\"}]}\\n```", [0, 1]); const merged = mergeTranslatedSegments(original, parsed); assert.equal(merged[0].text, "Hola"); assert.equal(merged[0].start_ts, 10); assert.equal(hasTranslationAlignment(original, merged), true); });
+  it("rejects missing duplicate extra empty and malformed batches", () => { assert.throws(() => parseTranslatedBatch('{\"segments\":[{\"index\":0,\"text\":\"x\"}]}', [0, 1])); assert.throws(() => parseTranslatedBatch('{\"segments\":[{\"index\":0,\"text\":\"x\"},{\"index\":0,\"text\":\"y\"}]}', [0])); assert.throws(() => parseTranslatedBatch('{\"segments\":[{\"index\":2,\"text\":\"x\"}]}', [0])); assert.throws(() => parseTranslatedBatch('{\"segments\":[{\"index\":0,\"text\":\" \"}]}', [0])); assert.throws(() => parseTranslatedBatch("nope", [0])); });
+  it("parses summaries and reuse rules", () => { assert.equal(parseTranslatedSummary('{\"summary\":\"Hola\"}'), "Hola"); assert.equal(isReusableTranslation({ status: "completed", sourceHash: "a" }, "a"), true); assert.equal(isReusableTranslation({ status: "completed", sourceHash: "a" }, "b"), false); assert.equal(isStaleTranslation({ status: "pending", updatedAt: new Date(0) }, 16 * 60 * 1000), true); assert.equal(isStaleTranslation({ status: "completed", updatedAt: new Date(0) }, 999999999), false); });
+});
