@@ -64,7 +64,7 @@ jobs:
           '''
           s,n=re.subn(r'(const \[searchQuery, setSearchQuery\] = useState\([^;]+;\n)', r'\1'+state, s, count=1)
           assert n==1, 'search state anchor missing'
-          s=s.replace('.text.toLowerCase().includes(normalizedSearchQuery)', '(item.text.toLowerCase().includes(normalizedSearchQuery) || (translationQuery.data?.segments.some((segment) => segment.text.toLowerCase().includes(normalizedSearchQuery)) ?? false))')
+          s=s.replace('item.text.toLowerCase().includes(normalizedSearchQuery)', '(item.text.toLowerCase().includes(normalizedSearchQuery) || (translationQuery.data?.segments.some((segment) => segment.text.toLowerCase().includes(normalizedSearchQuery)) ?? false))')
           controls=r'''
             <div className="flex flex-wrap items-center gap-2 px-4 py-3">
               <Select value={targetLanguage} onValueChange={(value) => { if (isTranslationLanguageCode(value)) setTargetLanguage(value); }}>
