@@ -311,7 +311,7 @@ jobs:
                   .includes(normalizedSearchQuery);''','''const translatedText = translationReady ? translation.segments[index]?.text ?? "" : "";
           const matchesSearch = item.text.toLowerCase().includes(normalizedSearchQuery) || translatedText.toLowerCase()        .includes(normalizedSearchQuery);''')
           s=rep(s,'[data, normalizedSearchQuery, selectedSpeakerId]','[data, normalizedSearchQuery, selectedSpeakerId, translation, translationReady]')
-                  controls=r'''
+  controls=r'''
                   <div className="flex flex-wrap items-center gap-2" aria-label="Transcript translation controls">
             <Select value={targetLanguage} onValueChange={(value) => { if (isTranslationLanguageCode(value)) setTargetLanguage(value); }}>
               <SelectTrigger aria-label="Translation language" className="h-9 w-[160px]"><SelectValue /></SelectTrigger>
