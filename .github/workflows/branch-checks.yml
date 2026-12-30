@@ -1,0 +1,46 @@
+name: Branch checks
+on:
+  push:
+    branches: [feat/371-transcript-translation]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: feat/371-transcript-translation
+      - name: Inspect relevant code
+        shell: bash
+        run: |
+          set +e
+          echo '=== TREE ==='
+          find src drizzle .github/workflows -type f | sort
+          echo '=== PACKAGE SCRIPTS ==='
+          node -e "console.log(JSON.stringify(require('./package.json').scripts,null,2))"
+          echo '=== SCHEMA MEETINGS ==='
+          grep -n -A 45 -B 5 'export const meetings' src/db/schema.ts
+          echo '=== SCHEMA EXPORTS ==='
+          grep -n '^export const' src/db/schema.ts
+          echo '=== MEDIA ACCESS ==='
+          cat src/modules/meetings/server/media-access.ts
+          echo '=== FETCH TRANSCRIPT ==='
+          cat src/modules/meetings/server/fetch-transcript.ts
+          echo '=== PROCEDURES HEAD AND MATCHES ==='
+          sed -n '1,140p' src/modules/meetings/server/procedures.ts
+          grep -n -E 'transcript|getOne|ask|media|retention|purge|redact' src/modules/meetings/server/procedures.ts
+          echo '=== COMPLETED STATE ==='
+          cat src/modules/meetings/ui/components/completed-state.tsx
+          echo '=== INNGEST FILES AND MATCHES ==='
+          grep -R -n -E 'createFunction|openai|OpenAI|transcript|summary|generateText|generateObject' src/inngest src/lib 2>/dev/null | head -n 240
+          echo '=== ENV OPENAI ==='
+          grep -R -n -E 'OPENAI|MODEL' .env.example src/env.ts src/lib 2>/dev/null | head -n 120
+          echo '=== DRIZZLE JOURNAL ==='
+          cat drizzle/meta/_journal.json
+          ls -1 drizzle | tail -n 20
+          echo '=== TEST CONFIG ==='
+          ls -1 vitest* jest* 2>/dev/null; grep -R -n 'vitest' package.json vitest.config.* 2>/dev/null | head -n 80
+          echo '=== EXISTING WORKFLOWS ==='
+          for f in .github/workflows/*; do echo "--- $f"; sed -n '1,80p' "$f"; done
