@@ -286,7 +286,7 @@ jobs:
           PYEOF
       - name: Apply bilingual transcript UI
         shell: bash
-        run: |
+        run: |2
                     python3 - <<'PYEOF'
                     import pathlib
                     def read(p): return pathlib.Path(p).read_text()
