@@ -40,7 +40,7 @@ jobs:
           code=code.replace('getTranscriptTranslation','getTranslation').replace('requestTranscriptTranslation','requestTranslation').replace('meetings/transcript-translation','meetings/translate')
           code=code.replace('TRANSLATION_LANGUAGE_CODES,','TRANSLATION_LANGUAGE_CODES, TRANSLATION_LANGUAGES,')
           code=code.replace('getTranslation: protectedProcedure','listAvailableTranslations: protectedProcedure.query(async () => TRANSLATION_LANGUAGES), getTranslation: protectedProcedure')
-          exec(compile(code, 'phase2', 'exec'), {})
+          code=code.replace('recordMediaAccessAudit','recordMediaAccessEvent').replace('evaluateMediaAccess({ assetType:','evaluateMediaAccess({ asset:').replace('parseTranscriptItems','parseTranscript').replace('redactPii(','redactPiiText(').replace('output[0].content','(output[0] as TextMessage).content as string').replace('fetchTranscriptText(providerUrl)','fetchTranscriptText(providerUrl, { timeoutMs: 30000 })').replace('fetchTranscriptText(context.providerUrl)','fetchTranscriptText(context.providerUrl, { timeoutMs: 30000 })').replace('error instanceof TranscriptError)','(error as Error)?.name === "TranscriptError")'); exec(compile(code, 'phase2', 'exec'), {})
           print('server done')
           PYEOF
       - name: Apply bilingual transcript UI
