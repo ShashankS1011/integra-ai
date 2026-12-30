@@ -286,24 +286,24 @@ jobs:
           PYEOF
       - name: Apply bilingual transcript UI
         shell: bash
-        run: |
-                    python3 - <<'PYEOF'
-                    import pathlib
-                    def read(p): return pathlib.Path(p).read_text()
-                    def write(p,s): pathlib.Path(p).write_text(s)
-                    def rep(s,old,new):
-                        assert old in s, 'missing '+old[:100]; return s.replace(old,new,1)
-                    p='src/modules/meetings/ui/components/transcript.tsx'; s=read(p)
-                    s='import { TRANSLATION_LANGUAGES, getTranslationLanguage, isTranslationLanguageCode, type TranslationLanguageCode } from "../../translation";\n'+s
-                    s=rep(s,'const [searchQuery, setSearchQuery] = useState("");', '''const [searchQuery, setSearchQuery] = useState("");
-                      const [targetLanguage, setTargetLanguage] = useState<TranslationLanguageCode>("es");
-                      const [translationView, setTranslationView] = useState<"original" | "translated" | "bilingual">("original");
-                      const translationQuery = useQuery({ ...trpc.meetings.getTranscriptTranslation.queryOptions({ id: meetingId, targetLanguage }), enabled: !!data?.length });
-                      const translation = translationQuery.data;
-                      const requestTranslation = useMutation(trpc.meetings.requestTranscriptTranslation.mutationOptions({ onSuccess: async (result) => { toast.success(result.status === "completed" ? "Translation is ready." : "Translation started."); await translationQuery.refetch(); }, onError: (err) => toast.error(err.message) }));
-                      useEffect(() => { if (translation?.status !== "pending" && translation?.status !== "processing") return; const timer = window.setInterval(() => { void translationQuery.refetch(); }, 3000); return () => window.clearInterval(timer); }, [translation?.status, translationQuery]);
-                      const language = getTranslationLanguage(targetLanguage);
-                      const translationReady = translation?.status === "completed" && translation.segments.length === (data?.length ?? -1);
+  run: |
+      python3 - <<'PYEOF'
+      import pathlib
+      def read(p): return pathlib.Path(p).read_text()
+      def write(p,s): pathlib.Path(p).write_text(s)
+      def rep(s,old,new):
+                assert old in s, 'missing '+old[:100]; return s.replace(old,new,1)
+            p='src/modules/meetings/ui/components/transcript.tsx'; s=read(p)
+            s='import { TRANSLATION_LANGUAGES, getTranslationLanguage, isTranslationLanguageCode, type TranslationLanguageCode } from "../../translation";\n'+s
+            s=rep(s,'const [searchQuery, setSearchQuery] = useState("");', '''const [searchQuery, setSearchQuery] = useState("");
+              const [targetLanguage, setTargetLanguage] = useState<TranslationLanguageCode>("es");
+              const [translationView, setTranslationView] = useState<"original" | "translated" | "bilingual">("original");
+              const translationQuery = useQuery({ ...trpc.meetings.getTranscriptTranslation.queryOptions({ id: meetingId, targetLanguage }), enabled: !!data?.length });
+              const translation = translationQuery.data;
+              const requestTranslation = useMutation(trpc.meetings.requestTranscriptTranslation.mutationOptions({ onSuccess: async (result) => { toast.success(result.status === "completed" ? "Translation is ready." : "Translation started."); await translationQuery.refetch(); }, onError: (err) => toast.error(err.message) }));
+              useEffect(() => { if (translation?.status !== "pending" && translation?.status !== "processing") return; const timer = window.setInterval(() => { void translationQuery.refetch(); }, 3000); return () => window.clearInterval(timer); }, [translation?.status, translationQuery]);
+              const language = getTranslationLanguage(targetLanguage);
+              const translationReady = translation?.status === "completed" && translation.segments.length === (data?.length ?? -1);
                       const effectiveView = translationReady ? translationView : "original";''')
                     s=rep(s,'.filter(({ item }) => {','.filter(({ item, index }) => {')
                     s=rep(s,'''const matchesSearch = item.text
