@@ -5,6 +5,7 @@ import {
   meetingDeletionAudit,
   meetingDeletionRequests,
   meetings,
+  meetingTranscriptTranslations,
 } from "@/db/schema";
 
 import {
@@ -262,7 +263,8 @@ export function createDrizzleDeletionStore(): RetentionDeletionStore {
         )
         .returning({ id: meetings.id });
 
-      return updated.length > 0;
+      if (updated.length > 0 && (patch.transcriptPurgedAt || patch.redactedAt || patch.transcriptUrl === null)) { await db.delete(meetingTranscriptTranslations).where(eq(meetingTranscriptTranslations.meetingId, meetingId)); } else if (updated.length > 0 && patch.summary === null) { await db.update(meetingTranscriptTranslations).set({ summary: null, updatedAt: new Date() }).where(eq(meetingTranscriptTranslations.meetingId, meetingId)); }
+    return updated.length > 0;
     },
 
     async deleteMeetingRow(meetingId: string, userId: string) {

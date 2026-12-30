@@ -27,6 +27,7 @@ import { Avatar, AvatarImage } from "@/components/ui/avatar";
 import { generateAvatarUri } from "@/lib/avatar";
 import { formatTranscriptTimestamp } from "./format-transcript-timestamp";
 import { triggerSignedDownload } from "./media-access-panel";
+import { TRANSLATION_LANGUAGES, getTranslationLanguage, isTranslationLanguageCode, type TranslationLanguageCode } from "../../translation";
 
 const ALL_SPEAKERS = "all";
 const UNKNOWN_SPEAKER = "unknown";
@@ -93,6 +94,15 @@ export const Transcript = ({
   const isPolicyDenied = error?.data?.code === "FORBIDDEN";
 
   const [searchQuery, setSearchQuery] = useState("");
+
+  const [targetLanguage, setTargetLanguage] = useState<TranslationLanguageCode>("es");
+  const [translationView, setTranslationView] = useState<"original" | "translated" | "bilingual">("original");
+  const translationQuery = useQuery(trpc.meetings.getTranslation.queryOptions({ id: meetingId, targetLanguage }, { enabled: !!data?.length }));
+  const requestTranslation = useMutation(trpc.meetings.requestTranslation.mutationOptions({ onSuccess: (result) => { toast.success(result.status === "completed" ? "Translation is ready." : "Translation started."); void translationQuery.refetch(); }, onError: (error) => toast.error(error.message) }));
+  useEffect(() => { if (translationQuery.data?.status !== "pending" && translationQuery.data?.status !== "processing") return; const timer = setInterval(() => void translationQuery.refetch(), 3000); return () => clearInterval(timer); }, [translationQuery.data?.status, translationQuery.refetch]);
+  const translationLanguage = getTranslationLanguage(targetLanguage);
+  const translationReady = translationQuery.data?.status === "completed" && translationQuery.data.segments.length === data?.length;
+  const effectiveTranslationView = translationReady ? translationView : "original";
   const [selectedSpeakerId, setSelectedSpeakerId] = useState(ALL_SPEAKERS);
   const [autoScrollEnabled, setAutoScrollEnabled] = useState(true);
   const [focusedSegmentPos, setFocusedSegmentPos] = useState<number>(-1);
@@ -367,6 +377,20 @@ export const Transcript = ({
         </div>
       )}
 
+  <div className="flex flex-wrap items-center gap-2 px-4 py-3">
+    <Select value={targetLanguage} onValueChange={(value) => { if (isTranslationLanguageCode(value)) setTargetLanguage(value); }}>
+      <SelectTrigger aria-label="Translation language" className="w-36"><SelectValue /></SelectTrigger>
+      <SelectContent>{TRANSLATION_LANGUAGES.map((language) => <SelectItem key={language.code} value={language.code}>{language.label}</SelectItem>)}</SelectContent>
+    </Select>
+    <Select value={translationView} onValueChange={(value) => setTranslationView(value as typeof translationView)}>
+      <SelectTrigger aria-label="Transcript language view" className="w-36"><SelectValue /></SelectTrigger>
+      <SelectContent><SelectItem value="original">Original</SelectItem><SelectItem value="translated">Translated</SelectItem><SelectItem value="bilingual">Bilingual</SelectItem></SelectContent>
+    </Select>
+    <Button type="button" disabled={requestTranslation.isPending || translationQuery.data?.status === "pending" || translationQuery.data?.status === "processing"} onClick={() => requestTranslation.mutate({ id: meetingId, targetLanguage })}>{translationQuery.data?.status === "pending" || translationQuery.data?.status === "processing" ? "Translating" : translationReady ? "Translation ready" : translationQuery.data?.status === "failed" || translationQuery.data?.status === "stale" ? "Retry translation" : "Translate"}</Button>
+    <p aria-live="polite" className="text-sm text-muted-foreground">{translationQuery.isError ? "Translation status could not be loaded." : translationQuery.data?.status === "pending" || translationQuery.data?.status === "processing" ? "Translation is in progress." : translationQuery.data?.error ?? (translationReady ? "Translation is ready." : "")}</p>
+  </div>
+  {translationReady && translationQuery.data?.summary ? <section className="mx-4 mb-3 rounded-md border p-4" dir={translationLanguage.rtl ? "rtl" : "ltr"} lang={translationLanguage.code}><h3 className="mb-2 text-sm font-medium">{translationLanguage.label} summary</h3><p className="whitespace-pre-wrap text-sm text-neutral-700">{translationQuery.data.summary}</p></section> : null}
+
       <ScrollArea className="h-[min(70vh,600px)] w-full">
         <div className="flex flex-col gap-y-4">
           {isPending && (
@@ -501,13 +525,10 @@ export const Transcript = ({
                   )}
                 </div>
 
-                <Highlighter
-                  className="text-sm text-neutral-700"
-                  highlightClassName="bg-yellow-200"
-                  searchWords={normalizedSearchQuery ? [normalizedSearchQuery] : []}
-                  autoEscape={true}
-                  textToHighlight={item.text}
-                />
+                
+  {effectiveTranslationView !== "translated" ? <Highlighter className="text-sm text-neutral-700" highlightClassName="bg-yellow-200" searchWords={normalizedSearchQuery ? [normalizedSearchQuery] : []} autoEscape={true} textToHighlight={item.text} /> : null}
+  {effectiveTranslationView !== "original" && translationReady ? <div dir={translationLanguage.rtl ? "rtl" : "ltr"} lang={translationLanguage.code}>{effectiveTranslationView === "bilingual" ? <p className="text-xs font-medium text-muted-foreground">{translationLanguage.label}</p> : null}<Highlighter className="text-sm text-neutral-700" highlightClassName="bg-yellow-200" searchWords={normalizedSearchQuery ? [normalizedSearchQuery] : []} autoEscape={true} textToHighlight={translationQuery.data?.segments[pos]?.text ?? ""} /></div> : null}
+
               </div>
             );
           })}
