@@ -266,8 +266,8 @@ jobs:
                 return !!updated;
               });
               return { status: saved ? "completed" : "skipped" };
-            },
-          );
+              },
+            );
             '''
             if 'meetingsTranscriptTranslation' not in s: s += fn
             write(p,s)
