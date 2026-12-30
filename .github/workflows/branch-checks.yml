@@ -284,9 +284,9 @@ jobs:
               s=s[:idx]+inject+s[idx:]; write(p,s)
           print('phase2 done')
           PYEOF
-      - name: Apply bilingual transcript UI
-        shell: bash
-  run: |
+    - name: Apply bilingual transcript UI
+      shell: bash
+      run: |
       python3 - <<'PYEOF'
       import pathlib
       def read(p): return pathlib.Path(p).read_text()
@@ -307,8 +307,8 @@ jobs:
                       const effectiveView = translationReady ? translationView : "original";''')
                     s=rep(s,'.filter(({ item }) => {','.filter(({ item, index }) => {')
                     s=rep(s,'''const matchesSearch = item.text
-                            .toLowerCase()
-                            .includes(normalizedSearchQuery);''','''const translatedText = translationReady ? translation.segments[index]?.text ?? "" : "";
+                          .toLowerCase()
+                          .includes(normalizedSearchQuery);''','''const translatedText = translationReady ? translation.segments[index]?.text ?? "" : "";
                     const matchesSearch = item.text.toLowerCase().includes(normalizedSearchQuery) || translatedText.toLowerCase()        .includes(normalizedSearchQuery);''')
                     s=rep(s,'[data, normalizedSearchQuery, selectedSpeakerId]','[data, normalizedSearchQuery, selectedSpeakerId, translation, translationReady]')
                     controls=r'''
