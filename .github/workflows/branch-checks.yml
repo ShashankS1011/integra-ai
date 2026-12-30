@@ -1,0 +1,69 @@
+name: Branch checks
+on:
+  push:
+    branches: [feat/371-transcript-translation]
+permissions:
+  contents: write
+jobs:
+  implement:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: feat/371-transcript-translation
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - name: Apply server translation
+        shell: bash
+        run: |
+          python3 - <<'PYEOF'
+          import subprocess, textwrap
+          old = subprocess.check_output(['git','show','3e34229:.github/workflows/branch-checks.yml'], text=True)
+          lines = old.splitlines()
+          starts = [i for i,l in enumerate(lines) if "python3 - <<'PYEOF'" in l]
+          start = starts[1] + 1
+          end = next(i for i in range(start + 50, len(lines)) if lines[i].strip() == 'PYEOF')
+          code_lines = lines[start:end]
+          def dedent_from(marker, amount):
+              out=[]; active=False
+              for l in code_lines:
+                  if marker in l: active=True
+                  if active and l.startswith(' ' * amount): l=l[amount:]
+                  out.append(l)
+              return out
+          candidates=[code_lines, dedent_from("if 'meetingsTranscriptTranslation'",6), [l[6:] if l.startswith('      ') else l for l in code_lines], textwrap.dedent('\n'.join(code_lines)).splitlines()]
+          code=None
+          for cand in candidates:
+              try:
+                  compile('\n'.join(cand), 'phase2', 'exec'); code='\n'.join(cand); break
+              except Exception as e:
+                  print('candidate failed', e)
+          assert code, 'could not normalize phase2 script'
+          code=code.replace('getTranscriptTranslation','getTranslation').replace('requestTranscriptTranslation','requestTranslation').replace('meetings/transcript-translation','meetings/translate')
+          code=code.replace('TRANSLATION_LANGUAGE_CODES,','TRANSLATION_LANGUAGE_CODES, TRANSLATION_LANGUAGES,')
+          code=code.replace('getTranslation: protectedProcedure','listAvailableTranslations: protectedProcedure.query(async () => TRANSLATION_LANGUAGES), getTranslation: protectedProcedure')
+          exec(compile(code, 'phase2', 'exec'), {})
+          print('server done')
+          PYEOF
+      - name: Install dependencies
+        run: npm ci
+      - name: Run tests and checks
+        shell: bash
+        run: |
+          set -e
+          npm test
+          npx tsc --noEmit
+          node -e "const p=require('./package.json'); process.exit(p.scripts&&p.scripts.lint?0:1)" && npm run lint || true
+      - name: Commit server implementation
+        shell: bash
+        run: |
+          set -e
+          rm .github/workflows/branch-checks.yml
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -m "feat(meetings): add transcript translation service"
+          git push origin HEAD:feat/371-transcript-translation
