@@ -20,7 +20,7 @@ jobs:
         shell: bash
         run: |
           python3 - <<'PYEOF'
-          import subprocess, textwrap
+          import subprocess
           old = subprocess.check_output(['git','show','3e34229:.github/workflows/branch-checks.yml'], text=True)
           lines = old.splitlines()
           starts = [i for i,l in enumerate(lines) if "python3 - <<'PYEOF'" in l]
@@ -28,21 +28,19 @@ jobs:
           end = next(i for i in range(start + 50, len(lines)) if lines[i].strip() == 'PYEOF')
           code_lines = lines[start:end]
           code_lines=[l[10:] if i<9 and l.startswith(' '*10) else l[6:] if i>=9 and l.startswith(' '*6) else l for i,l in enumerate(code_lines)]
-          def dedent_from(marker, amount):
-              out=[]; active=False
-              for l in code_lines:
-                  if marker in l: active=True
-                  if active and l.startswith(' ' * amount): l=l[amount:]
-                  out.append(l)
-              return out
-          candidates=[code_lines, dedent_from("if 'meetingsTranscriptTranslation'",6), [l[6:] if l.startswith('      ') else l for l in code_lines], textwrap.dedent('\n'.join(code_lines)).splitlines()]
-          code=None
-          for cand in candidates:
+          for attempt in range(60):
               try:
-                  compile('\n'.join(cand), 'phase2', 'exec'); code='\n'.join(cand); break
-              except Exception as e:
-                  print('candidate failed', e)
-          assert code, 'could not normalize phase2 script'
+                  compile('\n'.join(code_lines), 'phase2', 'exec'); break
+              except IndentationError as e:
+                  idx=e.lineno-1; line=code_lines[idx]; indent=len(line)-len(line.lstrip())
+                  print('repair', attempt, e.lineno, indent, repr(line[:100]))
+                  if indent>=2:
+                      code_lines[idx]=line[2:]
+                  else:
+                      raise
+          else:
+              raise RuntimeError('could not repair phase2 script')
+          code='\n'.join(code_lines)
           code=code.replace('getTranscriptTranslation','getTranslation').replace('requestTranscriptTranslation','requestTranslation').replace('meetings/transcript-translation','meetings/translate')
           code=code.replace('TRANSLATION_LANGUAGE_CODES,','TRANSLATION_LANGUAGE_CODES, TRANSLATION_LANGUAGES,')
           code=code.replace('getTranslation: protectedProcedure','listAvailableTranslations: protectedProcedure.query(async () => TRANSLATION_LANGUAGES), getTranslation: protectedProcedure')
