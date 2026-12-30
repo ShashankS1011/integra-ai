@@ -27,6 +27,7 @@ jobs:
           start = starts[1] + 1
           end = next(i for i in range(start + 50, len(lines)) if lines[i].strip() == 'PYEOF')
           code_lines = lines[start:end]
+          code_lines=[l[10:] if i<9 and l.startswith(' '*10) else l[6:] if i>=9 and l.startswith(' '*6) else l for i,l in enumerate(code_lines)]
           def dedent_from(marker, amount):
               out=[]; active=False
               for l in code_lines:
